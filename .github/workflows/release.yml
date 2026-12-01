@@ -1,0 +1,62 @@
+# Builds the app for macOS, Windows and Linux when a version tag (e.g. v1.0.1)
+# is pushed, and attaches the installers to a draft GitHub Release.
+# Only the installers are uploaded; electron-builder's auto-update files
+# (latest*.yml, *.blockmap) are left out because the app doesn't self-update.
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false   # one platform failing shouldn't cancel the others
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build
+        # The Mac app is ad-hoc signed (see "identity" in package.json), not signed with a certificate.
+        run: npx electron-builder --publish never
+
+      # Hand this platform's installers to the release job below.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installers-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/*.exe
+            dist/*.AppImage
+
+  # Runs once, after all three builds, so there's a single draft release
+  # rather than each platform racing to create its own.
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # needed to create the release and upload files to it
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: installers
+          merge-multiple: true
+
+      - name: Create draft release with the installers
+        run: gh release create "$GITHUB_REF_NAME" installers/* --draft --title "${GITHUB_REF_NAME#v}" --generate-notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}

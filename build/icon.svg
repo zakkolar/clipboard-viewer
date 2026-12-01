@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+
+  <defs>
+
+    <mask id="clip-hole" maskUnits="userSpaceOnUse" x="0" y="0" width="150" height="70">
+      <rect width="150" height="70" fill="#fff"/>
+      <rect x="58" y="14" width="34" height="11" rx="5.5" fill="#000"/>
+    </mask>
+  </defs>
+
+  <g transform="translate(512 512) scale(1.25) translate(-512 -512.5)">
+    <rect x="257" y="214" width="510" height="651" rx="42" fill="#cc8e35"/>
+
+    <rect x="287" y="250" width="450" height="585" rx="18" fill="#fdf6e3"/>
+
+    <g fill="#d9cfb8">
+      <rect x="330" y="340" width="330" height="30" rx="15"/>
+      <rect x="330" y="405" width="364" height="30" rx="15"/>
+      <rect x="330" y="470" width="280" height="30" rx="15"/>
+      <rect x="330" y="535" width="320" height="30" rx="15"/>
+    </g>
+
+    <g transform="translate(399.5 160) scale(1.5)">
+      <path d="M20 58 L30 14 Q32 6 40 6 H110 Q118 6 120 14 L130 58 Z" fill="#c5ccd4" mask="url(#clip-hole)"/>
+      <circle cx="48" cy="46" r="4" fill="#8e99a5"/>
+      <circle cx="102" cy="46" r="4" fill="#8e99a5"/>
+      <rect x="4" y="54" width="142" height="14" rx="5" fill="#a3adb8"/>
+    </g>
+  </g>
+</svg>

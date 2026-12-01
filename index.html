@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src data:; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+  <title>Clipboard</title>
+  <style>
+    :root {
+      --color-background: #ffda79;
+      --color-board: #cc8e35;
+      --color-paper: #fdf6e3;
+      --color-clip-plate: #c5ccd4;
+      --color-clip-lip: #a3adb8;
+      --color-clip-rivet: #8e99a5;
+      --color-text: #1f2328;
+      --color-text-muted: #8a8f98;
+      --color-button: #dde2e7;
+      --color-button-hover: #cdd4db;
+      --color-button-text: #1f2328;
+      --color-danger: #d64541;
+      --color-danger-hover: #bb3632;
+      --color-danger-text: #ffffff;
+      --content-font-size: 24;
+
+      --unit: min(100vw / 360, 100vh / 540);
+    }
+
+    html, body { height: 100%; margin: 0; }
+    body {
+      background-color: var(--color-background);
+      font: calc(16 * var(--unit))/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: var(--color-text);
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+    }
+    .app {
+      width: calc(360 * var(--unit));
+      height: calc(540 * var(--unit));
+      padding: calc(10 * var(--unit));
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      gap: calc(10 * var(--unit));
+    }
+
+    .board {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      margin-top: calc(36 * var(--unit));
+      padding: calc(24 * var(--unit)) calc(20 * var(--unit)) calc(20 * var(--unit));
+      border-radius: calc(28 * var(--unit));
+      background: var(--color-board);
+    }
+
+    .sheet {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--color-paper);
+      border-radius: calc(12 * var(--unit));
+      overflow: hidden;
+      user-select: none;
+      cursor: default;
+    }
+    .content {
+      flex: 1;
+      overflow: auto;
+      padding: calc(28 * var(--unit)) calc(18 * var(--unit)) calc(16 * var(--unit));
+      box-sizing: border-box;
+      font-size: calc(var(--content-font-size) * var(--unit));
+    }
+    pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font: inherit;
+    }
+    img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      display: block;
+      margin: 0 auto;
+      border-radius: calc(2 * var(--unit));
+    }
+
+    .toolbar {
+      flex: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: calc(8 * var(--unit));
+    }
+    .toolbar-group { display: flex; gap: calc(4 * var(--unit)); }
+    .toolbar button {
+      height: calc(40 * var(--unit));
+      min-width: calc(44 * var(--unit));
+      padding: 0 calc(12 * var(--unit));
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: calc(6 * var(--unit));
+      font: 600 calc(16 * var(--unit))/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: var(--color-button-text);
+      background: var(--color-button);
+      border: none;
+      border-radius: calc(10 * var(--unit));
+      cursor: pointer;
+    }
+    .toolbar button:hover:not(:disabled) { background: var(--color-button-hover); }
+    .toolbar button:active:not(:disabled) { transform: translateY(var(--unit)); }
+    .toolbar button:disabled { opacity: 0.4; cursor: default; }
+    .toolbar button:focus-visible { outline: calc(3 * var(--unit)) solid #4a90e2; outline-offset: var(--unit); }
+    .toolbar .font-smaller { font-size: calc(13 * var(--unit)); }
+    .toolbar .font-larger  { font-size: calc(20 * var(--unit)); }
+    .toolbar .clear-button { color: var(--color-danger-text); background: var(--color-danger); }
+    .toolbar .clear-button:hover:not(:disabled) { background: var(--color-danger-hover); }
+    .toolbar svg { width: calc(18 * var(--unit)); height: calc(18 * var(--unit)); }
+
+    .clip {
+      position: absolute;
+      top: calc(-36 * var(--unit));
+      left: 50%;
+      width: calc(150 * var(--unit));
+      height: calc(70 * var(--unit));
+      margin-left: calc(-75 * var(--unit));
+      z-index: 2;
+      pointer-events: none;
+      transform-origin: 50% 60%;
+    }
+
+    .torn-sheet {
+      position: absolute;
+      z-index: 1;
+      pointer-events: none;
+      display: flex;
+      transform-origin: 100% 0;
+      filter: drop-shadow(0 calc(1 * var(--unit)) calc(2 * var(--unit)) rgb(0 0 0 / 0.25));
+      animation: tear-off 700ms cubic-bezier(0.5, 0, 0.75, 0) forwards;
+    }
+    @keyframes tear-off {
+      0%   { transform: translateY(0) rotate(0); opacity: 1; }
+      20%  { transform: translateY(calc(4 * var(--unit))) rotate(-3deg); opacity: 1; }
+      80%  { opacity: 1; }
+      100% { transform: translateY(calc(560 * var(--unit))) rotate(10deg); opacity: 0; }
+    }
+
+    .clip-glint { opacity: 0; }
+    .board.changed .clip-glint { animation: clip-glint 700ms ease-in-out 150ms; }
+    @keyframes clip-glint {
+      0%   { transform: translateX(0);     opacity: 1; }
+      100% { transform: translateX(200px); opacity: 1; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .torn-sheet { display: none; }
+      .board.changed .clip-glint { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+  <div class="board" id="board">
+    <svg class="clip" viewBox="0 0 150 70" aria-hidden="true">
+      <defs>
+        <linearGradient id="glint-gradient" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0"   stop-color="#fff" stop-opacity="0"/>
+          <stop offset="0.5" stop-color="#fff" stop-opacity="0.85"/>
+          <stop offset="1"   stop-color="#fff" stop-opacity="0"/>
+        </linearGradient>
+        <clipPath id="clip-metal">
+          <path d="M20 58 L30 14 Q32 6 40 6 H110 Q118 6 120 14 L130 58 Z"/>
+          <rect x="4" y="54" width="142" height="14" rx="5"/>
+        </clipPath>
+      </defs>
+      <path d="M20 58 L30 14 Q32 6 40 6 H110 Q118 6 120 14 L130 58 Z" fill="var(--color-clip-plate)"/>
+      <rect x="58" y="14" width="34" height="11" rx="5.5" fill="var(--color-background)"/>
+      <circle cx="48" cy="46" r="4" fill="var(--color-clip-rivet)"/>
+      <circle cx="102" cy="46" r="4" fill="var(--color-clip-rivet)"/>
+      <rect x="4" y="54" width="142" height="14" rx="5" fill="var(--color-clip-lip)"/>
+      <g clip-path="url(#clip-metal)">
+        <rect class="clip-glint" x="-50" y="-10" width="36" height="90"
+              fill="url(#glint-gradient)" transform-origin="0 0" style="transform-box: view-box"/>
+      </g>
+    </svg>
+
+    <div class="sheet">
+      <div class="content" id="content"></div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="toolbar-group">
+      <button class="font-smaller" id="font-smaller" title="Smaller text" aria-label="Smaller text">A−</button>
+      <button class="font-larger" id="font-larger" title="Bigger text" aria-label="Bigger text">A+</button>
+    </div>
+    <button class="clear-button" id="clear" title="Empty the clipboard">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>
+      </svg>
+      Clear
+    </button>
+  </div>
+  </div>
+
+  <script>
+    const board = document.getElementById('board');
+    const content = document.getElementById('content');
+
+    function showEmpty() {
+      content.innerHTML =
+        '';
+    }
+
+    const sheet = board.querySelector('.sheet');
+
+    function playChangeAnimation() {
+      board.classList.remove('changed');
+      void board.offsetWidth;
+      board.classList.add('changed');
+    }
+
+    const TORN_EDGE = (() => {
+      const teeth = 14;
+      const points = [];
+      for (let i = 0; i <= teeth; i++) {
+        const y = i % 2 ? 13 : 8;
+        points.push(`${(i / teeth) * 100}% calc(${y} * var(--unit))`);
+      }
+      return `polygon(${points.join(', ')}, 100% 100%, 0 100%)`;
+    })();
+
+    function tearOffSheet() {
+      if (!content.hasChildNodes()) return;   // a blank sheet has nothing to tear off
+      const tornPaper = sheet.cloneNode(true);
+      const tornContent = tornPaper.querySelector('#content');
+      tornContent.removeAttribute('id');
+      tornPaper.style.clipPath = TORN_EDGE;
+      const torn = document.createElement('div');
+      torn.className = 'torn-sheet';
+      torn.appendChild(tornPaper);
+      torn.style.left = sheet.offsetLeft + 'px';
+      torn.style.top = sheet.offsetTop + 'px';
+      torn.style.width = sheet.offsetWidth + 'px';
+      torn.style.height = sheet.offsetHeight + 'px';
+      board.insertBefore(torn, sheet.nextSibling);
+      tornContent.scrollTop = content.scrollTop;
+      torn.addEventListener('animationend', () => torn.remove());
+    }
+
+
+    const FONT_SIZES = [16, 20, 24, 30, 36, 44, 54];
+    const DEFAULT_FONT_SIZE = 24;
+    const fontSmallerButton = document.getElementById('font-smaller');
+    const fontLargerButton = document.getElementById('font-larger');
+    let fontSizeIndex = FONT_SIZES.indexOf(Number(localStorage.getItem('fontSize')));
+    if (fontSizeIndex === -1) fontSizeIndex = FONT_SIZES.indexOf(DEFAULT_FONT_SIZE);
+
+    function applyFontSize() {
+      const size = FONT_SIZES[fontSizeIndex];
+      document.documentElement.style.setProperty('--content-font-size', size);
+      localStorage.setItem('fontSize', size);
+      fontSmallerButton.disabled = fontSizeIndex === 0;
+      fontLargerButton.disabled = fontSizeIndex === FONT_SIZES.length - 1;
+    }
+    fontSmallerButton.addEventListener('click', () => { fontSizeIndex--; applyFontSize(); });
+    fontLargerButton.addEventListener('click', () => { fontSizeIndex++; applyFontSize(); });
+    applyFontSize();
+
+    // ---------- Clear ----------
+    const clearButton = document.getElementById('clear');
+    clearButton.addEventListener('click', () => window.clip.clear());
+
+    showEmpty();
+
+    window.clip.onUpdate((d) => {
+      clearButton.disabled = d.kind === 'empty';
+      tearOffSheet();
+      content.textContent = '';
+      if (d.kind === 'text') {
+        const pre = document.createElement('pre');
+        pre.textContent = d.text;
+        content.appendChild(pre);
+      } else if (d.kind === 'image') {
+        const img = document.createElement('img');
+        img.src = d.dataUrl;
+        img.draggable = false;
+        content.appendChild(img);
+      } else {
+        showEmpty();
+        return;
+      }
+      playChangeAnimation();
+    });
+  </script>
+</body>
+</html>
